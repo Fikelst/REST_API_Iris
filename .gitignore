@@ -1,0 +1,17 @@
+
+# Środowiska Pythona
+.venv/
+.venv-linux/
+venv/
+
+# Pliki tymczasowe
+__pycache__/
+*.pyc
+
+# Biblioteki i paczki wdrożeniowe AWS
+lambda_package/
+lambda_deployment.zip
+
+# Ustawienia lokalne
+.vscode/
+python
