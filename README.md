@@ -19,17 +19,28 @@ System przewiduje jeden z trzech gatunków:
 
 - **Python 3.12** – język programowania wykorzystany do przygotowania modelu i funkcji Lambda.
 - **Scikit-learn** – biblioteka wykorzystana do utworzenia modelu klasyfikacyjnego.
+- **NumPy i SciPy** – biblioteki wykorzystywane przez środowisko uczenia maszynowego.
 - **Joblib** – zapis i odczyt wytrenowanego modelu.
 - **AWS Lambda** – uruchamianie kodu obsługującego żądania API.
 - **Amazon API Gateway (HTTP API)** – udostępnienie modelu poprzez publiczne endpointy REST API.
+- **Amazon S3** – przechowywanie paczki wdrożeniowej wykorzystanej do aktualizacji funkcji Lambda.
 
 ## 3. Architektura systemu
 
 System składa się z dwóch głównych usług AWS:
-- Amazon API Gateway – odbiera żądania HTTP od klienta i przekazuje je do funkcji Lambda.
-- AWS Lambda – obsługuje żądanie, sprawdza poprawność danych i wykonuje predykcję przy użyciu wytrenowanego modelu.
+
+- **Amazon API Gateway** – odbiera żądania HTTP od klienta i przekazuje je do funkcji Lambda.
+- **AWS Lambda** – obsługuje żądanie, sprawdza poprawność danych i wykonuje predykcję przy użyciu wytrenowanego modelu.
 
 Model Iris jest zapisany w pliku `iris_model.joblib` i wykorzystywany przez funkcję Lambda.
+
+Przepływ danych wygląda następująco:
+
+1. Klient wysyła żądanie HTTP do API Gateway.
+2. API Gateway przekazuje żądanie do funkcji Lambda.
+3. Lambda sprawdza poprawność otrzymanych danych.
+4. W przypadku poprawnych danych wykonywana jest predykcja przy użyciu modelu Iris.
+5. Wynik lub komunikat błędu zostaje zwrócony klientowi w formacie JSON.
 
 ## 4. Endpointy API
 
@@ -87,6 +98,8 @@ Obsługiwane przypadki błędów:
 | Niepoprawny JSON | 400 | Niepoprawny JSON |
 | Nieznany endpoint | 404 | Nie znaleziono endpointu |
 
+Walidacja zapobiega przekazaniu do modelu danych o nieprawidłowym formacie.
+
 ## 6. Przykładowe testy
 
 Do testowania API można wykorzystać terminal i polecenie `curl`.
@@ -115,7 +128,7 @@ W projekcie sprawdzono również:
 - tekst zamiast wartości liczbowej,
 - niepoprawny format JSON.
 
-Wszystkie wymienione testy zakończyły się oczekiwanymi odpowiedziami API.
+Testy lokalne oraz testy wdrożonego API zakończyły się oczekiwanymi odpowiedziami.
 
 ## 7. Struktura projektu
 
@@ -137,29 +150,30 @@ Do uruchomienia projektu wykorzystano usługi AWS Lambda oraz Amazon API Gateway
 
 ### Konfiguracja AWS Lambda
 
-1. Utworzono funkcję Lambda w języku Python 3.12.
+1. Utworzono funkcję Lambda o nazwie `iris-prediction-api` w języku Python 3.12.
 2. Ustawiono architekturę x86_64.
 3. Przygotowano paczkę wdrożeniową zawierającą kod projektu oraz wymagane biblioteki.
-4. Paczkę wdrożeniową przesłano do Amazon S3, a następnie wykorzystano do aktualizacji kodu funkcji Lambda.
+4. Paczkę wdrożeniową przesłano do Amazon S3.
+5. Wykorzystano paczkę z S3 do aktualizacji kodu funkcji Lambda.
 
 ### Konfiguracja API Gateway
 
 1. Utworzono API typu HTTP API.
 2. Dodano integrację z funkcją AWS Lambda.
-3. Skonfigurowano trasę GET /health.
-4. Skonfigurowano trasę POST /predict.
-5. Ustawiono etap $default z automatycznym wdrażaniem zmian.
+3. Skonfigurowano trasę `GET /health`.
+4. Skonfigurowano trasę `POST /predict`.
+5. Ustawiono etap `$default` z automatycznym wdrażaniem zmian.
 
 ### Adres wdrożonego API
 
-https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com
+`https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com`
 
 ## 9. Wersje środowiska i bibliotek
 
 Projekt został przygotowany z wykorzystaniem następujących wersji:
 
-- Python 3.12.3 (środowisko lokalne WSL).
-- Python 3.12 (AWS Lambda).
+- Python 3.12.3 – lokalne środowisko WSL.
+- Python 3.12 – środowisko AWS Lambda.
 - scikit-learn 1.10.0.
 - NumPy 2.5.5.
 - SciPy 1.18.1.
@@ -176,15 +190,62 @@ flowchart TD
     C --> B
     B --> A
 ```
+
 ## 11. Uruchomienie i testowanie
 
 ### Testowanie wdrożonego API
 
 API jest dostępne pod adresem:
 
-https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com
+`https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com`
 
 Sprawdzenie dostępności:
 
 ```bash
 curl https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com/health
+```
+
+Przykładowa odpowiedź:
+
+```json
+{
+  "status": "ok"
+}
+```
+
+### Test predykcji
+
+Przykładowe żądanie:
+
+```bash
+curl -X POST "https://t56f14hz2i.execute-api.eu-north-1.amazonaws.com/predict" \
+  -H "Content-Type: application/json" \
+  -d '{"features":[5.1,3.5,1.4,0.2]}'
+```
+
+Oczekiwana odpowiedź:
+
+```json
+{
+  "prediction": "setosa"
+}
+```
+
+### Uruchomienie testów lokalnych
+
+Testy można wykonać w środowisku Python, korzystając z poleceń:
+
+```bash
+python test_predict.py
+python test_lambda.py
+```
+
+Testy sprawdzają poprawność predykcji, działanie obsługi żądań oraz walidację nieprawidłowych danych.
+
+## 12. Bezpieczeństwo i koszty
+
+- Funkcja Lambda korzysta z dedykowanej roli IAM o nazwie `IrisLambdaExecutionRole`.
+- Do roli przypisano politykę `AWSLambdaBasicExecutionRole`, która umożliwia funkcji zapisywanie logów w Amazon CloudWatch.
+- Dane dostępowe i sekrety nie są przechowywane bezpośrednio w kodzie.
+- W projekcie wykorzystano usługi AWS, których koszty zależą od wykorzystania zasobów i dostępnych limitów bezpłatnego planu lub kredytów.
+- Po zakończeniu prezentacji zasoby AWS można usunąć, aby uniknąć dalszych kosztów.
